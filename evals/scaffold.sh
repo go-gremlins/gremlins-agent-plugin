@@ -31,18 +31,20 @@ git_quiet commit -m change
 # and blocks the network. So the scaffold clones the Go toolchain the fixture
 # asks for into the workspace's module cache, and Go switches to it there.
 toolchain="golang.org/toolchain@v0.0.1-$(sed -n 's/^toolchain //p' "$ws/go.mod").$(go env GOOS)-$(go env GOARCH)"
-src="$(go env GOMODCACHE)"
+# run.sh stages the toolchain there: the HOME this script gets is the run's,
+# whose module cache is empty.
+src=/tmp/gremlins-evals/go-mod
 # Not in the workspace: Gremlins would walk the module cache as part of it.
 dst="$TMPDIR/go-mod"
 if [ ! -d "$src/$toolchain" ]; then
-	# Asking for the toolchain once downloads it into your module cache.
-	GOTOOLCHAIN="${toolchain#*-}" go version > /dev/null
+	echo "scaffold.sh: $toolchain isn't staged in $src; run the evals with evals/run.sh" >&2
+	exit 1
 fi
 mkdir -p "$dst/golang.org" "$dst/cache/download/golang.org/toolchain/@v"
 cp -cR "$src/$toolchain" "$dst/golang.org/" 2> /dev/null || cp -R "$src/$toolchain" "$dst/golang.org/"
 cp "$src/cache/download/golang.org/toolchain/@v/${toolchain#*@}".* "$dst/cache/download/golang.org/toolchain/@v/"
 # Go checks a toolchain against the checksum database even offline: give it
-# the records your module cache already holds.
+# the records run.sh staged from your module cache.
 cp -cR "$src/cache/download/sumdb" "$dst/cache/download/" 2> /dev/null || cp -R "$src/cache/download/sumdb" "$dst/cache/download/"
 chmod -R u+w "$dst"
 go env -w GOCACHE="$TMPDIR/go-build" GOMODCACHE="$dst" GOPROXY=off GOSUMDB=sum.golang.org GOTOOLCHAIN=auto GOFLAGS=-mod=mod

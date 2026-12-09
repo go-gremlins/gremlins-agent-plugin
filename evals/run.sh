@@ -36,6 +36,19 @@ printf '#!/bin/sh\necho "gremlins version 0.8.0 $(uname -s | tr A-Z a-z)/$(uname
 printf '#!/bin/sh\necho "zsh: command not found: gremlins" >&2\nexit 127\n' > "$tools/missing/gremlins"
 chmod +x "$tools"/*/gremlins
 
+# Stage the Go toolchain the fixtures ask for, with its checksum records, from
+# your module cache: scaffold.sh copies it into each run, which has no network.
+version="$(sed -n 's/^toolchain //p' "$plugin/evals/fixtures/clamp/base/go.mod")"
+toolchain="golang.org/toolchain@v0.0.1-$version.$(go env GOOS)-$(go env GOARCH)"
+cache="$(go env GOMODCACHE)"
+if [ ! -d "$cache/$toolchain" ]; then
+	GOTOOLCHAIN="$version" go version > /dev/null
+fi
+mkdir -p "$tools/go-mod/golang.org" "$tools/go-mod/cache/download/golang.org/toolchain/@v"
+cp -cR "$cache/$toolchain" "$tools/go-mod/golang.org/" 2> /dev/null || cp -R "$cache/$toolchain" "$tools/go-mod/golang.org/"
+cp "$cache/cache/download/golang.org/toolchain/@v/${toolchain#*@}".* "$tools/go-mod/cache/download/golang.org/toolchain/@v/"
+cp -cR "$cache/cache/download/sumdb" "$tools/go-mod/cache/download/" 2> /dev/null || cp -R "$cache/cache/download/sumdb" "$tools/go-mod/cache/download/"
+
 status=0
 for group in real missing old; do
 	# .cache/bin is relative: the agent's commands run in the workspace.
