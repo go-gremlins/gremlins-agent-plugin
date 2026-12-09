@@ -1,0 +1,13 @@
+{
+  "name": "gremlins",
+  "owner": {
+    "name": "go-gremlins"
+  },
+  "plugins": [
+    {
+      "name": "gremlins",
+      "source": "./",
+      "description": "Find the changes your tests don't notice, write the tests that catch them, and prove each one with Gremlins."
+    }
+  ]
+}
