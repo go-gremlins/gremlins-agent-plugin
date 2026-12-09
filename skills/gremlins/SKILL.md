@@ -18,24 +18,38 @@ memory or reasoning.
 
 Run `gremlins --version`. It prints `gremlins version <version> <os>/<arch>`.
 
-- **Command not found:** tell the user Gremlins isn't installed and stop.
-  Don't install it. Point them to https://gremlins.dev/latest/install/,
-  which covers Homebrew (`brew install --cask go-gremlins/tap/gremlins`),
-  winget (`winget install GoGremlins.Gremlins`), Scoop, mise, Docker,
-  `go install` and the release archives.
-- **A release older than 0.9.0:** tell the user this needs Gremlins 0.9.0 or
-  later and stop.
+- **Command not found, or a release older than 0.9.0:** this needs
+  Gremlins 0.9.0 or later. Tell the user, then:
+  - If `mise` is on the PATH, ask whether to install it with
+    `mise use -g github:go-gremlins/gremlins@latest`. Run that only after
+    they say yes, then check `gremlins --version` again. If they say no,
+    stop.
+  - Otherwise, don't install anything. Point them to
+    https://gremlins.dev/latest/install/, which covers Homebrew
+    (`brew install --cask go-gremlins/tap/gremlins`), winget
+    (`winget install GoGremlins.Gremlins`), Scoop, mise, Docker,
+    `go install` and the release archives, and stop.
 - **`dev`, or anything that isn't a release number:** a build from source.
   Go on, and say that its version couldn't be checked.
 
-Also stop, and say why, if the directory isn't inside a Go module or isn't
-a git repository (`--diff` needs git; a jj repo must be colocated).
+Also stop, and say why, if the directory isn't inside a Go module or the
+change isn't under version control that git can read: a git repository, or
+a jj repository colocated with git. Gremlins runs `git diff` itself, so a
+jj repository that isn't colocated can't be used with `--diff`.
 
 ## 2. Pick the base
 
-Use the branch or commit the user named. Otherwise use the default branch:
-`git symbolic-ref --short refs/remotes/origin/HEAD`, or `main` if that
-fails. `--diff` compares against the merge base with it and includes
+Use the revision the user named. Otherwise use the trunk:
+
+- In a jj repository (`jj root` succeeds), resolve the revision, `trunk()`
+  by default, to a commit ID: `jj log --no-graph -r 'trunk()' -T commit_id`.
+  Gremlins reads it through git, which sees jj's working-copy changes as
+  uncommitted ones.
+- Otherwise, the default branch:
+  `git symbolic-ref --short refs/remotes/origin/HEAD`, or `main` if that
+  fails.
+
+`--diff` compares against the merge base with that revision and includes
 uncommitted and untracked files. Tell the user which base you used.
 
 ## 3. Run
@@ -67,7 +81,8 @@ as the run goes.
 When it ends, check the exit code:
 
 - **0:** the run passed. If `mutants_total` in the report is 0, nothing was
-  in scope: say so, and don't call it a pass.
+  in scope: say so, and don't call it a pass. You may offer a run on the
+  whole module, without `--diff`, but don't start one unasked.
 - **1:** Gremlins couldn't run. Show the error and stop.
 - **19:** no mutant got a verdict from the tests. Say so; the statuses in
   the report say why.
