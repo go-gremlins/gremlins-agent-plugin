@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks that every agent's manifest describes the same plugin: it parses,
-# names it gremlins, carries one shared version and sets no skills field
-# (Cursor would replace the default skills/ folder with it). Also checks that
-# the one skill exists under that name.
+# names it (and its marketplace) gremlins, carries one shared version and sets
+# no skills field (Cursor would replace the default skills/ folder with it).
+# Also checks that the one skill exists under that name.
 #
 # Usage: check-manifests.sh [root]   (default: the current directory)
 # Prints one "<file>: <problem>" line per problem and exits 1 if there is any.
@@ -55,6 +55,9 @@ for file in "${marketplaces[@]}"; do
 		problem "$file" "missing or not valid JSON"
 		continue
 	fi
+	# The install command gremlins@gremlins names the plugin, then the marketplace.
+	name="$(jq -r '.name // ""' "$root/$file")"
+	[ "$name" = gremlins ] || problem "$file" "marketplace name is \"$name\", want \"gremlins\""
 	if ! jq -e '[.plugins[]? | select(.name == "gremlins")] | length == 1' "$root/$file" > /dev/null; then
 		problem "$file" "want exactly one plugin entry named \"gremlins\""
 	fi

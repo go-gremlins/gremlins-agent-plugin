@@ -42,6 +42,7 @@ expect_failure "another version" .cursor-plugin/plugin.json '.version = "1.0.1"'
 expect_failure "another name" plugin.json '.name = "gremlin"'
 expect_failure "a skills field" .cursor-plugin/plugin.json '.skills = "./skills/"'
 expect_failure "a renamed marketplace entry" .claude-plugin/marketplace.json '.plugins[0].name = "gremlin"'
+expect_failure "a renamed marketplace" .cursor-plugin/marketplace.json '.name = "gremlin"'
 
 dir="$(copy_repo)"
 sed -i.bak 's/^name: gremlins$/name: gremlin/' "$dir/skills/gremlins/SKILL.md"
