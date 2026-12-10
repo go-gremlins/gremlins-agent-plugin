@@ -43,6 +43,9 @@ evals/run.sh /path/to/gremlins --trust-plugin --no-publish --threshold 0.8
   your module cache, so it must have been downloaded there once.
 - The full suite costs about $6. On a quiet machine a case takes under a
   minute.
+- Don't pass `--tag`: `run.sh` already runs each tag with its own
+  `gremlins`, and extra tags add cases to every group, with the wrong
+  binary. Filter with `--case <name>` instead.
 - To debug one case: `--case <name> --runs 1 --ablation none --keep-temp`,
   then read `out/trace.jsonl` in the directory it keeps under `/tmp`.
 - Many cases failing with "timed out after 1200s" or "scaffold failed
