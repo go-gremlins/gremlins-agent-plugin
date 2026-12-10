@@ -17,6 +17,7 @@ memory or reasoning.
 ## 1. Preflight
 
 Run `gremlins --version`. It prints `gremlins version <version> <os>/<arch>`.
+Compare versions number by number, not as text: 0.10.0 is newer than 0.9.0.
 
 - **Command not found, or a release older than 0.9.0:** this needs
   Gremlins 0.9.0 or later. Tell the user, then:
