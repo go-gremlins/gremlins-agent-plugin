@@ -21,6 +21,32 @@ points the agent at `gremlins unleash --help` for the rest.
 - Behavior that depends on a Gremlins feature (a flag, a JSON field, a
   status, a help section) must name the minimum Gremlins version, since
   users run whatever release they installed.
+- After changing `SKILL.md` or anything under `evals/`, run the evals
+  (below) and report the scores.
+
+## Evals
+
+`evals/` holds a `claude plugin eval` suite: each case runs the skill
+against a small Go module from `evals/fixtures/`, with and without the
+plugin, and grades what the agent did. Run it with the `gremlins` binary
+to test:
+
+```sh
+evals/run.sh /path/to/gremlins --trust-plugin --no-publish --threshold 0.8
+```
+
+- The sandbox has no network and can't read your home directory.
+  `run.sh` stages the Go toolchain the fixtures ask for (go1.27.0) from
+  your module cache, so it must have been downloaded there once.
+- The full suite costs about $6. On a quiet machine a case takes under a
+  minute.
+- To debug one case: `--case <name> --runs 1 --ablation none --keep-temp`,
+  then read `out/trace.jsonl` in the directory it keeps under `/tmp`.
+- Many cases failing with "timed out after 1200s" or "scaffold failed
+  (exit null)" usually means the machine is overloaded. Run one case on
+  its own before changing the skill.
+- `evals/scaffold.sh` rewrites Go settings with `go env -w`, so it refuses
+  to run with your real HOME. Run it by hand with `HOME=$(mktemp -d)`.
 
 ## Keeping Gremlins, its docs and the skill in sync
 
