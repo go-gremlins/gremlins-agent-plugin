@@ -21,6 +21,8 @@ shift
 plugin="$(cd "$(dirname "$0")/.." && pwd)"
 tools=/tmp/gremlins-evals
 
+# The staged module cache is read-only, as Go keeps it.
+chmod -R u+w "$tools" 2> /dev/null || true
 rm -rf "$tools"
 mkdir -p "$tools"/{real,missing,old}
 cp "$gremlins" "$tools/real/gremlins-under-test"
@@ -36,18 +38,17 @@ printf '#!/bin/sh\necho "gremlins version 0.8.0 $(uname -s | tr A-Z a-z)/$(uname
 printf '#!/bin/sh\necho "zsh: command not found: gremlins" >&2\nexit 127\n' > "$tools/missing/gremlins"
 chmod +x "$tools"/*/gremlins
 
-# Stage the Go toolchain the fixtures ask for, with its checksum records, from
-# your module cache: scaffold.sh copies it into each run, which has no network.
+# Stage the Go toolchain the fixtures ask for from your module cache:
+# scaffold.sh copies it into each run, which has no network.
 version="$(sed -n 's/^toolchain //p' "$plugin/evals/fixtures/clamp/base/go.mod")"
 toolchain="golang.org/toolchain@v0.0.1-$version.$(go env GOOS)-$(go env GOARCH)"
 cache="$(go env GOMODCACHE)"
 if [ ! -d "$cache/$toolchain" ]; then
 	GOTOOLCHAIN="$version" go version > /dev/null
 fi
-mkdir -p "$tools/go-mod/golang.org" "$tools/go-mod/cache/download/golang.org/toolchain/@v"
+mkdir -p "$tools/go-mod/golang.org"
 cp -cR "$cache/$toolchain" "$tools/go-mod/golang.org/" 2> /dev/null || cp -R "$cache/$toolchain" "$tools/go-mod/golang.org/"
-cp "$cache/cache/download/golang.org/toolchain/@v/${toolchain#*@}".* "$tools/go-mod/cache/download/golang.org/toolchain/@v/"
-cp -cR "$cache/cache/download/sumdb" "$tools/go-mod/cache/download/" 2> /dev/null || cp -R "$cache/cache/download/sumdb" "$tools/go-mod/cache/download/"
+chmod -R u+w "$tools/go-mod"
 
 status=0
 for group in real missing old; do
