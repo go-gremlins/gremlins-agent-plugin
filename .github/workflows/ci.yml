@@ -16,7 +16,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test the manifest check
-        run: bash scripts/check-manifests_test.sh
+      - name: Test the checks
+        run: |
+          bash scripts/check-manifests_test.sh
+          bash scripts/check-tag_test.sh
       - name: Check the manifests
         run: bash scripts/check-manifests.sh
+
+  validate:
+    name: Plugin validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The plugin directory's own checks. Not --strict: the plugin has no icon yet.
+      - name: Validate the plugin
+        run: npx -y @anthropic-ai/claude-code@2.1.337 plugin validate . --profile directory
+
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the scripts
+        run: shellcheck scripts/*.sh evals/*.sh evals/*/setup.sh

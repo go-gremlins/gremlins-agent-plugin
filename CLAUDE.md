@@ -23,6 +23,9 @@ points the agent at `gremlins unleash --help` for the rest.
   users run whatever release they installed.
 - After changing `SKILL.md` or anything under `evals/`, run the evals
   (below) and report the scores.
+- To release, set the new version in every manifest (`check-manifests.sh`
+  fails if they differ), then push the tag `v<version>`: the Release
+  workflow fails if the tag doesn't match.
 
 ## Evals
 

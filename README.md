@@ -1,5 +1,9 @@
 # Gremlins plugin for coding agents
 
+![CI](https://img.shields.io/github/actions/workflow/status/go-gremlins/gremlins-agent-plugin/ci.yml?logo=github)
+![Release](https://img.shields.io/github/v/release/go-gremlins/gremlins-agent-plugin)
+![License](https://img.shields.io/github/license/go-gremlins/gremlins-agent-plugin)
+
 [Gremlins](https://gremlins.dev) is a mutation testing tool for Go: it makes small changes to your code, runs your
 tests against each one, and reports the changes no test noticed. This plugin teaches a coding agent to act on that
 report. It runs Gremlins on your change, writes a test for each mutant that LIVED, proves each test by rerunning that
@@ -62,7 +66,8 @@ agents and scripts that don't use the plugin.
 ## Development
 
 `scripts/check-manifests.sh` checks that the manifest of every agent names the plugin `gremlins`, carries the same
-version and sets no `skills` field; CI runs it with its test, `scripts/check-manifests_test.sh`.
+version and sets no `skills` field. CI runs it, `claude plugin validate`, ShellCheck, and a weekly link check. A pushed
+`v*` tag must match that version (`scripts/check-tag.sh`).
 
 The eval suite in `evals/` runs the skill in Claude Code with
 [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), against small Go modules with planted
