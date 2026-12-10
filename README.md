@@ -52,9 +52,9 @@ Open **Customize**, choose **Plugins**, then **From GitHub Repository**, and ent
 Ask the agent whether your tests are good enough, or to run Gremlins on your change. In Claude Code you can also run
 `/gremlins:gremlins`. The agent compares your change with the trunk, or with the revision you name.
 
-The agent only changes test files. If a new test fails against your code, it stops and tells you, because that's a
-bug and fixing it is your call. It adds a `//nomutant:` directive only with a reason a reviewer can check, and lists
-every one it adds.
+The agent changes only test files. If a new test fails against your code, it stops and tells you, because that's a
+bug and fixing it is your call. The one exception is a `//nomutant:` directive in your code, which it adds only with a
+reason a reviewer can check, and lists every one it adds.
 
 [Using Gremlins with coding agents](https://gremlins.dev/latest/usage/agents/) explains the loop step by step, for
 agents and scripts that don't use the plugin.
