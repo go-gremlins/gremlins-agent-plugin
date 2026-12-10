@@ -71,7 +71,7 @@ done
 
 if [ ! -f "$root/$skill" ]; then
 	problem "$skill" "missing"
-elif ! sed -n '2,/^---$/p' "$root/$skill" | grep -qx 'name: gremlins'; then
+elif ! grep -qx 'name: gremlins' < <(sed -n '2,/^---$/p' "$root/$skill"); then
 	problem "$skill" "frontmatter lacks \"name: gremlins\""
 fi
 

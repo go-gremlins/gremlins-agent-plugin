@@ -62,7 +62,7 @@ printf '.cache/\n' > "$ws/.gitignore"
 # run.sh puts the binaries of the case's group in /tmp/gremlins-evals/<group>
 # and .cache/bin first on PATH. The sandbox can read only the workspace, so
 # they are copied there, with a git that doesn't need Apple's xcrun shim.
-group="$(printf '%s' "$PATH" | tr : '\n' | grep -m1 '^/tmp/gremlins-evals/' || true)"
+group="$(grep -m1 '^/tmp/gremlins-evals/' <<< "${PATH//:/$'\n'}" || true)"
 mkdir -p "$ws/.cache/bin"
 if [ -n "$group" ]; then
 	cp "$group"/* "$ws/.cache/bin/" 2> /dev/null || true

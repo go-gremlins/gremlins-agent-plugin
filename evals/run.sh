@@ -33,6 +33,7 @@ cat > "$tools/real/gremlins" <<'WRAPPER'
 bin="$(cd "$(dirname "$0")" && pwd)"
 PATH="$bin:$PATH" exec "$bin/gremlins-under-test" "$@"
 WRAPPER
+# shellcheck disable=SC2016 # the stub expands uname when it runs
 printf '#!/bin/sh\necho "gremlins version 0.8.0 $(uname -s | tr A-Z a-z)/$(uname -m)"\n' > "$tools/old/gremlins"
 # The machine may have its own gremlins further down PATH: shadow it.
 printf '#!/bin/sh\necho "zsh: command not found: gremlins" >&2\nexit 127\n' > "$tools/missing/gremlins"
