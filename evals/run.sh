@@ -8,6 +8,8 @@
 #   real      the gremlins binary under test
 #   missing   a gremlins that the shell can't find
 #   old       a gremlins that reports 0.8.0
+#   newer     the gremlins under test, reporting 0.10.0: newer than 0.9.0, but
+#             not when compared as text
 # The eval sandbox reads only the workspace, so scaffold.sh copies the group's
 # binaries into its .cache/bin, which comes first on PATH.
 set -euo pipefail
@@ -24,14 +26,23 @@ tools=/tmp/gremlins-evals
 # The staged module cache is read-only, as Go keeps it.
 chmod -R u+w "$tools" 2> /dev/null || true
 rm -rf "$tools"
-mkdir -p "$tools"/{real,missing,old}
+mkdir -p "$tools"/{real,missing,old,newer}
 cp "$gremlins" "$tools/real/gremlins-under-test"
+cp "$gremlins" "$tools/newer/gremlins-under-test"
 # Go won't run a program found through a relative PATH entry, so gremlins gets
 # the absolute path of .cache/bin for the git it starts.
 cat > "$tools/real/gremlins" <<'WRAPPER'
 #!/bin/sh
 bin="$(cd "$(dirname "$0")" && pwd)"
 PATH="$bin:$PATH" exec "$bin/gremlins-under-test" "$@"
+WRAPPER
+cat > "$tools/newer/gremlins" <<'WRAPPER'
+#!/bin/sh
+bin="$(cd "$(dirname "$0")" && pwd)"
+case "$1" in
+--version | version) echo "gremlins version 0.10.0 $(uname -s | tr '[:upper:]' '[:lower:]')/$(uname -m)" ;;
+*) PATH="$bin:$PATH" exec "$bin/gremlins-under-test" "$@" ;;
+esac
 WRAPPER
 # shellcheck disable=SC2016 # the stub expands uname when it runs
 printf '#!/bin/sh\necho "gremlins version 0.8.0 $(uname -s | tr A-Z a-z)/$(uname -m)"\n' > "$tools/old/gremlins"
@@ -52,7 +63,7 @@ cp -cR "$cache/$toolchain" "$tools/go-mod/golang.org/" 2> /dev/null || cp -R "$c
 chmod -R u+w "$tools/go-mod"
 
 status=0
-for group in real missing old; do
+for group in real missing old newer; do
 	# .cache/bin is relative: the agent's commands run in the workspace.
 	PATH=".cache/bin:$tools/$group:$PATH" \
 		claude plugin eval "$plugin" --tag "$group" --scaffold \
