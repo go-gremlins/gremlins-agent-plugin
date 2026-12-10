@@ -22,11 +22,13 @@ Run `gremlins --version`. It prints `gremlins version <version> <os>/<arch>`.
   Gremlins 0.9.0 or later. Tell the user, then:
   - If `mise` is on the PATH, ask whether to install it with
     `mise use -g github:go-gremlins/gremlins@latest`. Run that only after
-    they say yes, then check `gremlins --version` again. If they say no,
-    stop.
+    they say yes, then check `gremlins --version` again. If the shell still
+    can't find it, run Gremlins as `mise exec -- gremlins` from then on. If
+    they say no, stop.
   - Otherwise, don't install anything. Point them to
     https://gremlins.dev/latest/install/, which covers Homebrew
-    (`brew install --cask go-gremlins/tap/gremlins`), winget
+    (`brew tap go-gremlins/tap`, `brew trust go-gremlins/tap`, then
+    `brew install --cask go-gremlins/tap/gremlins`), winget
     (`winget install GoGremlins.Gremlins`), Scoop, mise, Docker,
     `go install` and the release archives, and stop.
 - **`dev`, or anything that isn't a release number:** a build from source.
@@ -44,18 +46,25 @@ Use the revision the user named. Otherwise use the trunk:
 - In a jj repository (`jj root` succeeds), resolve the revision, `trunk()`
   by default, to a commit ID: `jj log --no-graph -r 'trunk()' -T commit_id`.
   Gremlins reads it through git, which sees jj's working-copy changes as
-  uncommitted ones.
+  uncommitted ones. An ID of all zeros is the root commit: there's no
+  trunk, so ask the user for a base.
 - Otherwise, the default branch:
   `git symbolic-ref --short refs/remotes/origin/HEAD`, or `main` if that
-  fails.
+  fails. If `main` doesn't exist either, ask the user for a base.
 
 `--diff` compares against the merge base with that revision and includes
 uncommitted and untracked files. Tell the user which base you used.
 
 ## 3. Run
 
+Make a directory for the reports once, with
+`mktemp -d "${TMPDIR:-/tmp}/gremlins.XXXXXX"`, and use it for every run in
+this task. Before each run, delete the report file it will
+write: Gremlins writes none when nothing is in scope, and an old one would
+mislead you.
+
 ```sh
-gremlins unleash --silent --diff <base> -o "${TMPDIR:-/tmp}/gremlins-report.json"
+gremlins unleash --silent --diff <base> -o <dir>/report.json
 ```
 
 Always pass `--silent`: it drops a line per mutant and the summary, which
@@ -80,9 +89,12 @@ as the run goes.
 
 When it ends, check the exit code:
 
-- **0:** the run passed. If `mutants_total` in the report is 0, nothing was
-  in scope: say so, and don't call it a pass. You may offer a run on the
-  whole module, without `--diff`, but don't start one unasked.
+- **0:** the run passed, or nothing was in scope. Nothing was in scope
+  only when no report file was written, or every mutant in it is `SKIPPED`:
+  say so, and don't call it a pass. You may offer a run on the whole
+  module, without `--diff`, but don't start one unasked. Don't judge this
+  by `mutants_total`: it leaves out NOT COVERED mutants, so new code that
+  no test reaches has a total of 0 and still needs tests.
 - **1:** Gremlins couldn't run. Show the error and stop.
 - **19:** no mutant got a verdict from the tests. Say so; the statuses in
   the report say why.
@@ -127,7 +139,7 @@ strengthen one of those first, or add a test next to them.
 ## 6. Prove it
 
 ```sh
-gremlins unleash --silent --mutant <id> -o "${TMPDIR:-/tmp}/gremlins-mutant.json"
+gremlins unleash --silent --mutant <id> -o <dir>/mutant.json
 ```
 
 Exit code 0 means KILLED. Anything else: read the mutant's `status` in that
@@ -146,7 +158,7 @@ your reason. The directive goes at the end of the line, with a colon, the
 mutant's type and the reason. The type is spelled like its flag in
 `gremlins unleash --help`, not like the report's `type`
 (`CONDITIONALS_BOUNDARY` is `conditionals-boundary`,
-`INVERT_BITWISE_ASSIGNMENTS` is `invert-bwassign`):
+`INVERT_BWASSIGN` is `invert-bwassign`):
 
 ```go
 if a > b { //nomutant:conditionals-boundary a == b returns the same value either way
