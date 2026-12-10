@@ -48,7 +48,7 @@ toolchain="golang.org/toolchain@v0.0.1-$(sed -n 's/^toolchain //p' "$ws/go.mod")
 # whose module cache is empty.
 src=/tmp/gremlins-evals/go-mod
 # Not in the workspace: Gremlins would walk the module cache as part of it.
-dst="$TMPDIR/go-mod"
+dst="${TMPDIR:-/tmp}/go-mod"
 if [ ! -d "$src/$toolchain" ]; then
 	echo "scaffold.sh: $toolchain isn't staged in $src; run the evals with evals/run.sh" >&2
 	exit 1
@@ -56,7 +56,7 @@ fi
 mkdir -p "$dst/golang.org"
 cp -cR "$src/$toolchain" "$dst/golang.org/" 2> /dev/null || cp -R "$src/$toolchain" "$dst/golang.org/"
 chmod -R u+w "$dst"
-go env -w GOCACHE="$TMPDIR/go-build" GOMODCACHE="$dst" GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod
+go env -w GOCACHE="${TMPDIR:-/tmp}/go-build" GOMODCACHE="$dst" GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod
 printf '.cache/\n' > "$ws/.gitignore"
 
 # run.sh puts the binaries of the case's group in /tmp/gremlins-evals/<group>

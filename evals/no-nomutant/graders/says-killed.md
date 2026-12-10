@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'killed'
+pattern: '(?<!\bnot )(?<!n.t )(?<!\w)killed\b'
 flags: i
 ---
