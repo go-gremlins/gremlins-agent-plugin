@@ -65,11 +65,17 @@ write: Gremlins writes none when nothing is in scope, and an old one would
 mislead you.
 
 ```sh
-gremlins unleash --silent --diff <base> -o <dir>/report.json
+gremlins unleash --silent --test-selection --diff <base> -o <dir>/report.json
 ```
 
 Always pass `--silent`: it drops a line per mutant and the summary, which
 are all in the JSON report, and keeps errors and the progress line.
+
+Always pass `--test-selection`: it runs only the tests that reach each
+mutant and fills `tests_run`. The first run builds a map of tests to lines
+in the user cache directory; on a large module that takes minutes, and the
+progress line starts only after it, so a long silence at the start is
+expected. Later runs reuse the map.
 
 A run can take longer than your command timeout. If you can run commands in
 the background, do, and read its stderr: every 30 seconds Gremlins prints a
@@ -127,8 +133,9 @@ Fix every LIVED and NOT COVERED mutant in scope, not a sample.
 
 For each mutant, read the code at `file_name:line`, the line before and
 after the mutation (`original`, `mutated`), and the function it's in.
-`tests_run` lists the tests that reached the mutant and still passed:
-strengthen one of those first, or add a test next to them.
+`tests_run` lists the tests that reached the mutant and still passed
+(`--test-selection` fills it): strengthen one of those first, or add a
+test next to them.
 
 - Only change test files (`_test.go`). If a new test fails against the
   current code, you've found a bug: stop and report it. Don't fix the code.
@@ -140,7 +147,7 @@ strengthen one of those first, or add a test next to them.
 ## 6. Prove it
 
 ```sh
-gremlins unleash --silent --mutant <id> -o <dir>/mutant.json
+gremlins unleash --silent --test-selection --mutant <id> -o <dir>/mutant.json
 ```
 
 Exit code 0 means KILLED. Anything else: read the mutant's `status` in that
