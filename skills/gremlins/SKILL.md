@@ -97,11 +97,10 @@ as the run goes.
 When it ends, check the exit code:
 
 - **0:** the run passed, or nothing was in scope. Nothing was in scope
-  only when no report file was written, or every mutant in it is `SKIPPED`:
+  only when no report file was written, or every mutant in it is
+  `SKIPPED` (`mutants_skipped` equals `mutants_total`):
   say so, and don't call it a pass. You may offer a run on the whole
-  module, without `--diff`, but don't start one unasked. Don't judge this
-  by `mutants_total`: it leaves out NOT COVERED mutants, so new code that
-  no test reaches has a total of 0 and still needs tests.
+  module, without `--diff`, but don't start one unasked.
 - **1:** Gremlins couldn't run. Show the error and stop.
 - **19:** no mutant got a verdict from the tests. Say so; the statuses in
   the report say why.
@@ -181,8 +180,10 @@ When every mutant is handled, run step 3's command once more, same base.
 ## 9. Report
 
 - `test_efficacy`, `mutations_coverage`, `mutants_total`, `mutants_killed`,
-  `mutants_lived` and `mutants_not_covered`, copied from that last report.
-  Don't round, compute or remember them.
+  `mutants_lived` and `mutants_not_covered`, plus any of
+  `mutants_not_viable`, `mutants_timed_out`, `mutants_run_timed_out`,
+  `mutants_errored`, `mutants_flaky` and `mutants_skipped` that isn't 0,
+  copied from that last report. Don't round, compute or remember them.
 - The mutants you killed, each with the test that kills it.
 - The ones you left, each with the reason: probably equivalent, not viable,
   needs a code change, resources, flaky.
