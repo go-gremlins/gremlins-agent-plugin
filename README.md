@@ -18,7 +18,7 @@ missing or older and [mise](https://mise.jdx.dev/) is available, the agent offer
 `mise use -g github:go-gremlins/gremlins@latest` and waits for your answer. A build from source works too, but its
 version can't be checked.
 
-The code has to be in a git repository, or a jj repository colocated with git.
+The code has to be in a git or jj repository.
 
 ## Install
 

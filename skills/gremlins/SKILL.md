@@ -36,25 +36,28 @@ Compare versions number by number, not as text: 0.10.0 is newer than 0.9.0.
   Go on, and say that its version couldn't be checked.
 
 Also stop, and say why, if the directory isn't inside a Go module or the
-change isn't under version control that git can read: a git repository, or
-a jj repository colocated with git. Gremlins runs `git diff` itself, so a
-jj repository that isn't colocated can't be used with `--diff`.
+change isn't in a git or jj repository. A jj repository that isn't
+colocated with git needs `jj` on the PATH: Gremlins runs `jj diff` itself
+(a colocated one falls back to git without it).
 
 ## 2. Pick the base
 
 Use the revision the user named. Otherwise use the trunk:
 
-- In a jj repository (`jj root` succeeds), resolve the revision, `trunk()`
-  by default, to a commit ID: `jj log --no-graph -r 'trunk()' -T commit_id`.
-  Gremlins reads it through git, which sees jj's working-copy changes as
-  uncommitted ones. An ID of all zeros is the root commit: there's no
-  trunk, so ask the user for a base.
+- In a jj repository (`jj root` succeeds), pass the revision as written:
+  `trunk()` by default, or `@-`, a change ID, a bookmark, quoted for the
+  shell (`--diff 'trunk()'`). A remote branch is written `main@origin`, not
+  `origin/main`. If `jj log --no-graph -r 'trunk()' -T commit_id` prints
+  all zeros, `trunk()` is the root commit: there's no trunk, so ask the
+  user for a base.
 - Otherwise, the default branch:
   `git symbolic-ref --short refs/remotes/origin/HEAD`, or `main` if that
   fails. If `main` doesn't exist either, ask the user for a base.
 
-`--diff` compares against the merge base with that revision and includes
-uncommitted and untracked files. Tell the user which base you used.
+In a git repository, `--diff` compares against the merge base with that
+revision and includes uncommitted and untracked files. In a jj repository,
+it compares `fork_point(<base> | @)` with the working copy, and jj tracks
+new files itself. Tell the user which base you used.
 
 ## 3. Run
 
