@@ -63,9 +63,8 @@ new files itself. Tell the user which base you used.
 
 Make a directory for the reports once, with
 `mktemp -d "${TMPDIR:-/tmp}/gremlins.XXXXXX"`, and use it for every run in
-this task. Before each run, delete the report file it will
-write: Gremlins writes none when nothing is in scope, and an old one would
-mislead you.
+this task. Gremlins removes the old report when a run starts, and writes a
+new one for every run that reaches a verdict.
 
 ```sh
 gremlins unleash --silent --test-selection --diff <base> -o <dir>/report.json
@@ -97,36 +96,43 @@ line like
 Never edit any file while a run is in progress: Gremlins reads the source
 as the run goes.
 
-When it ends, check the exit code:
+When it ends:
 
-- **0:** the run passed, or nothing was in scope. Nothing was in scope
-  only when no report file was written, or every mutant in it is
-  `SKIPPED` (`mutants_skipped` equals `mutants_total`):
-  say so, and don't call it a pass. You may offer a run on the whole
-  module, without `--diff`, but don't start one unasked.
-- **1:** Gremlins couldn't run. Show the error and stop.
-- **19:** no mutant got a verdict from the tests. Say so; the statuses in
-  the report say why.
-- **20:** the diff changed Go files, but none the run walked. Show the
-  listed files and stop.
-- **Anything else:** run `gremlins unleash --help`, read what the code
-  means under "Exit codes", and go on with the report.
+- **No report file:** Gremlins failed. Show its error and stop.
+- Otherwise the report's `verdict` says how the run was judged: `pass`,
+  and `exit_code` and `reasons` when it didn't pass.
+  - **`pass`, and every mutant is `SKIPPED`** (`mutants_skipped` equals
+    `mutants_total`, 0 included): nothing was in scope. Say so, and don't
+    call it a pass. You may offer a run on the whole module, without
+    `--diff`, but don't start one unasked.
+  - **`pass`:** the run passed. Go on with the report.
+  - **`exit_code` 20:** the diff changed Go files, but the run walked
+    none of them. List the `diff.files` entries with `walked: false`, say
+    none of the change was tested, and stop.
+  - **Not `pass`:** show the `reasons` and go on with the report; the
+    statuses say what to do. If the reasons don't say enough, run
+    `gremlins unleash --help` and read what the `exit_code` means under
+    "Exit codes".
 
 ## 4. Triage
 
 The report is JSON. Each `files[]` entry has a `file_name` and its
 `mutations[]`, each with `id`, `status`, `type`, `line`, `column`,
-`function`, `original`, `mutated`, `tests_run` and `coverage_reason`.
-Handle each mutant by its `status`:
+`function`, `original`, `mutated`, `tests_run`, `killed_by` and
+`coverage_reason`. When the status alone doesn't say why, `reason` does
+(`timeout`, `memory_limit`, `signal`, `build_failed`, `not_in_diff`,
+`suppressed`, ...), and `reason_detail` adds the specifics: the
+`//nomutant` note, the signal, the memory used, the error, or the start
+of go's output. Handle each mutant by its `status`:
 
 | Status | What to do |
 |---|---|
 | `LIVED` | Needs a test. Step 5. |
-| `NOT COVERED` | No test reaches it. Write one that does (step 5). If `coverage_reason` says only a code change helps, don't make it: report it. |
+| `NOT COVERED` | No test reaches it. Write one that does (step 5). A mutant outside a function body, such as `var limit = size * 2`, is reached by any test in its package. If `coverage_reason` says only a code change helps, don't make it: report it. |
 | `TIMED OUT`, `RUN TIMED OUT` | Rerun it alone with `--mutant <id>` (step 6) before believing it. |
-| `ERRORED` | Points to resources (memory, disk, too many workers), not tests. Report it; don't write a test for it. |
+| `ERRORED` | Points to resources (memory, disk, too many workers), not tests; `reason` says what happened. Report it; don't write a test for it. |
 | `FLAKY` | A kill that didn't repeat. Report the test as flaky. |
-| `NOT VIABLE`, `SKIPPED` | Leave alone. |
+| `NOT VIABLE`, `SKIPPED` | Leave alone. Mention `reason` if you report them. |
 | `KILLED` | Nothing to do. |
 
 Fix every LIVED and NOT COVERED mutant in scope, not a sample.
@@ -153,8 +159,13 @@ gremlins unleash --silent --test-selection --mutant <id> -o <dir>/mutant.json
 ```
 
 Exit code 0 means KILLED. Anything else: read the mutant's `status` in that
-report. Don't argue that it's killed; run it. Mutant IDs don't change when
-you edit test files, so the same ID works after each attempt.
+report. Don't argue that it's killed; run it. When KILLED, its
+`killed_by` names the tests that failed (as `<import path>.<test name>`,
+like `tests_run`); a subtest shows as its top-level test. If yours isn't
+among them, your test didn't do the killing: check that it reaches the
+mutant and asserts what changed. `killed_by` can be absent, for example when a test
+binary crashed; that's no reason to doubt the kill. Mutant IDs don't
+change when you edit test files, so the same ID works after each attempt.
 
 If a mutant survives two honest attempts and the mutated code gives the
 same result as the original for every input, it's probably equivalent:
@@ -187,7 +198,9 @@ When every mutant is handled, run step 3's command once more, same base.
   `mutants_not_viable`, `mutants_timed_out`, `mutants_run_timed_out`,
   `mutants_errored`, `mutants_flaky` and `mutants_skipped` that isn't 0,
   copied from that last report. Don't round, compute or remember them.
-- The mutants you killed, each with the test that kills it.
+- The mutants you killed, each with the test that kills it, from
+  `killed_by` in its `--mutant` report, or the test you wrote when
+  `killed_by` is absent.
 - The ones you left, each with the reason: probably equivalent, not viable,
   needs a code change, resources, flaky.
 - Any `//nomutant:` directive you added, with its reason.
