@@ -36,10 +36,12 @@ Compare versions number by number, not as text: 0.10.0 is newer than 0.9.0.
 - **`dev`, or anything that isn't a release number:** a build from source.
   Go on, and say that its version couldn't be checked.
 
-Also stop, and say why, if the directory isn't inside a Go module, or if
-a diff run (step 2) isn't in a git or jj repository. A jj repository that
-isn't colocated with git needs `jj` on the PATH: Gremlins runs `jj diff`
-itself (a colocated one falls back to git without it).
+Also stop, and say why, if the directory isn't inside a Go module. A diff
+run (step 2) also needs a git or jj repository: without one, ask whether to
+run on the whole module instead, unless the user asked for a diff against
+a base, in which case stop and say why. A jj repository that isn't
+colocated with git needs `jj` on the PATH: Gremlins runs `jj diff` itself
+(a colocated one falls back to git without it).
 
 ## 2. Pick the scope
 
@@ -95,8 +97,9 @@ A module can have far more mutants than a change: Gremlins' own module
 takes 15 to 20 minutes. So before a module or package run, add `--dry-run`
 to that command, with `-o <dir>/dry-run.json`. It counts the mutants
 without running them: tell the user `mutants_runnable` and
-`mutants_not_covered` from its report, and that the first run also builds
-the test map. Then stop and ask whether to start the run, even when the
+`mutants_not_covered` from its report. The dry run also builds the test
+map, which is why it can take minutes on a large module; the run reuses
+it. Then stop and ask whether to start the run, even when the
 count is small: asking for a scope isn't agreeing to its wait. Skip the
 question only if the user already said to go ahead whatever the size.
 
