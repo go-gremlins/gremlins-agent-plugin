@@ -1,0 +1,18 @@
+{
+  "name": "gremlins",
+  "plugins": [
+    {
+      "name": "gremlins",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding",
+      "description": "Find the changes your tests don't notice, write the tests that catch them, and prove each one with Gremlins."
+    }
+  ]
+}

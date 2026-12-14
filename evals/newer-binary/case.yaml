@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: newer-binary
+tags: [newer]
+context:
+  scaffold_script: setup.sh

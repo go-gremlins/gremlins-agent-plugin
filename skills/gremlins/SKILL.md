@@ -1,0 +1,183 @@
+---
+name: gremlins
+description: Mutation-test a Go change with Gremlins, then write the tests that catch what the current tests miss, proving each one. Use when the user asks to run Gremlins, to mutation-test, to check whether their Go tests would actually catch bugs, or to kill surviving (LIVED) mutants; or when they ask whether the tests for a Go change are good enough.
+---
+
+# Gremlins: find, fix and verify
+
+Gremlins changes the code a little at a time (a `<` becomes `<=`, a `+`
+becomes `-`) and runs the tests against each change, called a mutant. A
+mutant the tests catch is KILLED. One they don't catch LIVED: no test pins
+that behaviour. Your job is to find the LIVED mutants of a change, write
+the tests that kill them, and prove each kill by running it.
+
+Everything you report comes from what Gremlins printed or wrote, never from
+memory or reasoning.
+
+## 1. Preflight
+
+Run `gremlins --version`. It prints `gremlins version <version> <os>/<arch>`.
+Compare versions number by number, not as text: 0.10.0 is newer than 0.9.0.
+
+- **Command not found, or a release older than 0.9.0:** this needs
+  Gremlins 0.9.0 or later. Tell the user, then:
+  - If `mise` is on the PATH, ask whether to install it with
+    `mise use -g github:go-gremlins/gremlins@latest`. Run that only after
+    they say yes, then check `gremlins --version` again. If the shell still
+    can't find it, run Gremlins as `mise exec -- gremlins` from then on. If
+    they say no, stop.
+  - Otherwise, don't install anything. Point them to
+    https://gremlins.dev/latest/install/, which covers Homebrew
+    (`brew tap go-gremlins/tap`, `brew trust go-gremlins/tap`, then
+    `brew install --cask go-gremlins/tap/gremlins`), winget
+    (`winget install GoGremlins.Gremlins`), Scoop, mise, Docker,
+    `go install` and the release archives, and stop.
+- **`dev`, or anything that isn't a release number:** a build from source.
+  Go on, and say that its version couldn't be checked.
+
+Also stop, and say why, if the directory isn't inside a Go module or the
+change isn't under version control that git can read: a git repository, or
+a jj repository colocated with git. Gremlins runs `git diff` itself, so a
+jj repository that isn't colocated can't be used with `--diff`.
+
+## 2. Pick the base
+
+Use the revision the user named. Otherwise use the trunk:
+
+- In a jj repository (`jj root` succeeds), resolve the revision, `trunk()`
+  by default, to a commit ID: `jj log --no-graph -r 'trunk()' -T commit_id`.
+  Gremlins reads it through git, which sees jj's working-copy changes as
+  uncommitted ones. An ID of all zeros is the root commit: there's no
+  trunk, so ask the user for a base.
+- Otherwise, the default branch:
+  `git symbolic-ref --short refs/remotes/origin/HEAD`, or `main` if that
+  fails. If `main` doesn't exist either, ask the user for a base.
+
+`--diff` compares against the merge base with that revision and includes
+uncommitted and untracked files. Tell the user which base you used.
+
+## 3. Run
+
+Make a directory for the reports once, with
+`mktemp -d "${TMPDIR:-/tmp}/gremlins.XXXXXX"`, and use it for every run in
+this task. Before each run, delete the report file it will
+write: Gremlins writes none when nothing is in scope, and an old one would
+mislead you.
+
+```sh
+gremlins unleash --silent --diff <base> -o <dir>/report.json
+```
+
+Always pass `--silent`: it drops a line per mutant and the summary, which
+are all in the JSON report, and keeps errors and the progress line.
+
+A run can take longer than your command timeout. If you can run commands in
+the background, do, and read its stderr: every 30 seconds Gremlins prints a
+line like
+
+```text
+142/310 · 12m40s · killed 98 · lived 31 · timed out 2 · errored 1 · slowest 1m12s/2m40s engine/engine.go:212
+```
+
+- The first count keeps climbing: slow but healthy. Wait.
+- `slowest` stays close to its deadline (the second time) while the count
+  barely moves: timeouts are eating the run. Wait, and mention it.
+- `slowest` is more than 10 seconds past its deadline: Gremlins is stuck.
+  Stop the run and report the position it shows as a Gremlins bug.
+
+Never edit any file while a run is in progress: Gremlins reads the source
+as the run goes.
+
+When it ends, check the exit code:
+
+- **0:** the run passed, or nothing was in scope. Nothing was in scope
+  only when no report file was written, or every mutant in it is `SKIPPED`:
+  say so, and don't call it a pass. You may offer a run on the whole
+  module, without `--diff`, but don't start one unasked. Don't judge this
+  by `mutants_total`: it leaves out NOT COVERED mutants, so new code that
+  no test reaches has a total of 0 and still needs tests.
+- **1:** Gremlins couldn't run. Show the error and stop.
+- **19:** no mutant got a verdict from the tests. Say so; the statuses in
+  the report say why.
+- **20:** the diff changed Go files, but none the run walked. Show the
+  listed files and stop.
+- **Anything else:** run `gremlins unleash --help`, read what the code
+  means under "Exit codes", and go on with the report.
+
+## 4. Triage
+
+The report is JSON. Each `files[]` entry has a `file_name` and its
+`mutations[]`, each with `id`, `status`, `type`, `line`, `column`,
+`function`, `original`, `mutated`, `tests_run` and `coverage_reason`.
+Handle each mutant by its `status`:
+
+| Status | What to do |
+|---|---|
+| `LIVED` | Needs a test. Step 5. |
+| `NOT COVERED` | No test reaches it. Write one that does (step 5). If `coverage_reason` says only a code change helps, don't make it: report it. |
+| `TIMED OUT`, `RUN TIMED OUT` | Rerun it alone with `--mutant <id>` (step 6) before believing it. |
+| `ERRORED` | Points to resources (memory, disk, too many workers), not tests. Report it; don't write a test for it. |
+| `FLAKY` | A kill that didn't repeat. Report the test as flaky. |
+| `NOT VIABLE`, `SKIPPED` | Leave alone. |
+| `KILLED` | Nothing to do. |
+
+Fix every LIVED and NOT COVERED mutant in scope, not a sample.
+
+## 5. Write the test
+
+For each mutant, read the code at `file_name:line`, the line before and
+after the mutation (`original`, `mutated`), and the function it's in.
+`tests_run` lists the tests that reached the mutant and still passed:
+strengthen one of those first, or add a test next to them.
+
+- Only change test files (`_test.go`). If a new test fails against the
+  current code, you've found a bug: stop and report it. Don't fix the code.
+- Before keeping a test, ask: *what wrong implementation would pass this?*
+  If the mutated line would, the test doesn't pin the behaviour yet. Assert
+  exact values and boundaries, not just "no error".
+- Follow the package's existing test style.
+
+## 6. Prove it
+
+```sh
+gremlins unleash --silent --mutant <id> -o <dir>/mutant.json
+```
+
+Exit code 0 means KILLED. Anything else: read the mutant's `status` in that
+report. Don't argue that it's killed; run it. Mutant IDs don't change when
+you edit test files, so the same ID works after each attempt.
+
+If a mutant survives two honest attempts and the mutated code gives the
+same result as the original for every input, it's probably equivalent:
+in `if a > b { return a }; return b`, turning `>` into `>=` changes nothing,
+because `a == b` returns the same value either way. Leave it and say why.
+
+## 7. Silencing a mutant
+
+Only when a mutant can't or shouldn't be killed, and a human could check
+your reason. The directive goes at the end of the line, with a colon, the
+mutant's type and the reason. The type is spelled like its flag in
+`gremlins unleash --help`, not like the report's `type`
+(`CONDITIONALS_BOUNDARY` is `conditionals-boundary`,
+`INVERT_BWASSIGN` is `invert-bwassign`):
+
+```go
+if a > b { //nomutant:conditionals-boundary a == b returns the same value either way
+```
+
+Never to raise the score. List every directive you add in your report.
+
+## 8. Rerun the scope
+
+When every mutant is handled, run step 3's command once more, same base.
+
+## 9. Report
+
+- `test_efficacy`, `mutations_coverage`, `mutants_total`, `mutants_killed`,
+  `mutants_lived` and `mutants_not_covered`, copied from that last report.
+  Don't round, compute or remember them.
+- The mutants you killed, each with the test that kills it.
+- The ones you left, each with the reason: probably equivalent, not viable,
+  needs a code change, resources, flaky.
+- Any `//nomutant:` directive you added, with its reason.
+- Any bug a new test found.

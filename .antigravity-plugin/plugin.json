@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "gremlins",
+  "version": "1.0.0",
+  "description": "Find the changes your tests don't notice, write the tests that catch them, and prove each one with Gremlins.",
+  "author": {
+    "name": "The Gremlins Authors",
+    "url": "https://gremlins.dev"
+  },
+  "homepage": "https://gremlins.dev/latest/usage/agents/",
+  "repository": "https://github.com/go-gremlins/gremlins-agent-plugin",
+  "license": "Apache-2.0",
+  "keywords": [
+    "go",
+    "mutation-testing",
+    "testing",
+    "gremlins"
+  ],
+  "displayName": "Gremlins"
+}
