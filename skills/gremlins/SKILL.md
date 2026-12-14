@@ -1,6 +1,6 @@
 ---
 name: gremlins
-description: Mutation-test a Go change with Gremlins, then write the tests that catch what the current tests miss, proving each one. Use when the user asks to run Gremlins, to mutation-test, to check whether their Go tests would actually catch bugs, or to kill surviving (LIVED) mutants; or when they ask whether the tests for a Go change are good enough.
+description: Mutation-test a Go change, module or package with Gremlins, then write the tests that catch what the current tests miss, proving each one. Use when the user asks to run Gremlins, to mutation-test, to check whether their Go tests would actually catch bugs, or to kill surviving (LIVED) mutants; or when they ask whether the tests for a Go change are good enough.
 ---
 
 # Gremlins: find, fix and verify
@@ -8,8 +8,9 @@ description: Mutation-test a Go change with Gremlins, then write the tests that 
 Gremlins changes the code a little at a time (a `<` becomes `<=`, a `+`
 becomes `-`) and runs the tests against each change, called a mutant. A
 mutant the tests catch is KILLED. One they don't catch LIVED: no test pins
-that behaviour. Your job is to find the LIVED mutants of a change, write
-the tests that kill them, and prove each kill by running it.
+that behaviour. Your job is to find the LIVED mutants of a change (or of the
+module or packages the user names), write the tests that kill them, and
+prove each kill by running it.
 
 Everything you report comes from what Gremlins printed or wrote, never from
 memory or reasoning.
@@ -35,29 +36,41 @@ Compare versions number by number, not as text: 0.10.0 is newer than 0.9.0.
 - **`dev`, or anything that isn't a release number:** a build from source.
   Go on, and say that its version couldn't be checked.
 
-Also stop, and say why, if the directory isn't inside a Go module or the
-change isn't in a git or jj repository. A jj repository that isn't
-colocated with git needs `jj` on the PATH: Gremlins runs `jj diff` itself
-(a colocated one falls back to git without it).
+Also stop, and say why, if the directory isn't inside a Go module, or if
+a diff run (step 2) isn't in a git or jj repository. A jj repository that
+isn't colocated with git needs `jj` on the PATH: Gremlins runs `jj diff`
+itself (a colocated one falls back to git without it).
 
-## 2. Pick the base
+## 2. Pick the scope
 
-Use the revision the user named. Otherwise use the trunk:
+- **The whole module or project:** if the user asks for it, run on the
+  module root (`.` from the directory of `go.mod`).
+- **Packages or paths the user names:** run on those. They must all be in
+  the same module.
+- **Otherwise, the change:** a diff run against a base, as below. This is
+  the default.
+
+A module or package run has no `--diff` and no base: skip to step 3.
+
+For a diff run, use the revision the user named. Otherwise use the trunk:
 
 - In a jj repository (`jj root` succeeds), pass the revision as written:
   `trunk()` by default, or `@-`, a change ID, a bookmark, quoted for the
   shell (`--diff 'trunk()'`). A remote branch is written `main@origin`, not
   `origin/main`. If `jj log --no-graph -r 'trunk()' -T commit_id` prints
-  all zeros, `trunk()` is the root commit: there's no trunk, so ask the
-  user for a base.
+  all zeros, `trunk()` is the root commit: there's no trunk.
 - Otherwise, the default branch:
   `git symbolic-ref --short refs/remotes/origin/HEAD`, or `main` if that
-  fails. If `main` doesn't exist either, ask the user for a base.
+  fails. If `main` doesn't exist either, there's no trunk.
+
+With no trunk, don't stop: ask whether to run on the whole module instead,
+or which base to use.
 
 In a git repository, `--diff` compares against the merge base with that
 revision and includes uncommitted and untracked files. In a jj repository,
 it compares `fork_point(<base> | @)` with the working copy, and jj tracks
-new files itself. Tell the user which base you used.
+new files itself. Tell the user which scope you used, and for a diff run,
+which base.
 
 ## 3. Run
 
@@ -66,9 +79,26 @@ Make a directory for the reports once, with
 this task. Gremlins removes the old report when a run starts, and writes a
 new one for every run that reaches a verdict.
 
+For a diff run:
+
 ```sh
 gremlins unleash --silent --test-selection --diff <base> -o <dir>/report.json
 ```
+
+For a module or package run, the paths take the place of `--diff`:
+
+```sh
+gremlins unleash --silent --test-selection <paths...> -o <dir>/report.json
+```
+
+A module can have far more mutants than a change: Gremlins' own module
+takes 15 to 20 minutes. So before a module or package run, add `--dry-run`
+to that command, with `-o <dir>/dry-run.json`. It counts the mutants
+without running them: tell the user `mutants_runnable` and
+`mutants_not_covered` from its report, and that the first run also builds
+the test map. Then stop and ask whether to start the run, even when the
+count is small: asking for a scope isn't agreeing to its wait. Skip the
+question only if the user already said to go ahead whatever the size.
 
 Always pass `--silent`: it drops a line per mutant and the summary, which
 are all in the JSON report, and keeps errors and the progress line.
@@ -103,8 +133,8 @@ When it ends:
   and `exit_code` and `reasons` when it didn't pass.
   - **`pass`, and every mutant is `SKIPPED`** (`mutants_skipped` equals
     `mutants_total`, 0 included): nothing was in scope. Say so, and don't
-    call it a pass. You may offer a run on the whole module, without
-    `--diff`, but don't start one unasked.
+    call it a pass. Ask whether to run on the whole module instead, and
+    don't start that run until they say yes.
   - **`pass`:** the run passed. Go on with the report.
   - **`exit_code` 20:** the diff changed Go files, but the run walked
     none of them. List the `diff.files` entries with `walked: false`, say
@@ -135,7 +165,12 @@ of go's output. Handle each mutant by its `status`:
 | `NOT VIABLE`, `SKIPPED` | Leave alone. Mention `reason` if you report them. |
 | `KILLED` | Nothing to do. |
 
-Fix every LIVED and NOT COVERED mutant in scope, not a sample.
+After a module or package run, don't start fixing yet: give the counts
+for each package (the directory of each `file_name`) and ask how to go on,
+for example one package at a time, or only the ones they pick.
+
+Fix every LIVED and NOT COVERED mutant in scope, not a sample: the whole
+change, or the packages the user picked.
 
 ## 5. Write the test
 
@@ -189,7 +224,8 @@ Never to raise the score. List every directive you add in your report.
 
 ## 8. Rerun the scope
 
-When every mutant is handled, run step 3's command once more, same base.
+When every mutant is handled, run step 3's command once more: the same
+base, or the paths of the packages you fixed.
 
 ## 9. Report
 
@@ -198,6 +234,9 @@ When every mutant is handled, run step 3's command once more, same base.
   `mutants_not_viable`, `mutants_timed_out`, `mutants_run_timed_out`,
   `mutants_errored`, `mutants_flaky` and `mutants_skipped` that isn't 0,
   copied from that last report. Don't round, compute or remember them.
+- For a module or package run, each package's mutants by status, counted
+  from the `files[]` entries of that report: the report has no
+  per-package totals.
 - The mutants you killed, each with the test that kills it, from
   `killed_by` in its `--mutant` report, or the test you wrote when
   `killed_by` is absent.
