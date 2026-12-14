@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Builds the eval workspace from a fixture: commits fixtures/<name>/base on
 # main, then lays fixtures/<name>/change over it and commits it on a branch,
-# as a change under review would be.
-# Usage: scaffold.sh <fixture> <workspace>
+# as a change under review would be. With jj, the workspace is a jj repository
+# that isn't colocated with git: base is bookmark main, and the change sits in
+# the working copy, and main is pushed to a local remote so trunk() finds it.
+# Usage: scaffold.sh <fixture> <workspace> [git|jj]
 set -euo pipefail
 
 fixtures="$(cd "$(dirname "$0")" && pwd)/fixtures"
@@ -28,17 +30,37 @@ case "$goenv" in
 esac
 name="$1"
 ws="$2"
+vcs="${3:-git}"
 
 git_quiet() { git -C "$ws" -c user.name=eval -c user.email=eval@example.com "$@" > /dev/null; }
 
+jj_quiet() { jj -R "$ws" --quiet --config user.name=eval --config user.email=eval@example.com "$@"; }
+
 cp -R "$fixtures/$name/base/." "$ws/"
-git_quiet init -b main
-git_quiet add -A
-git_quiet commit -m base
-git_quiet checkout -b change
-cp -R "$fixtures/$name/change/." "$ws/"
-git_quiet add -A
-git_quiet commit -m change
+if [ "$vcs" = jj ]; then
+	# Ignored before jj's first snapshot, so .cache/ never enters the repository.
+	printf '.cache/\n' > "$ws/.gitignore"
+	jj --quiet --config git.colocate=false git init "$ws"
+	jj_quiet describe -m base
+	jj_quiet bookmark create main -r @
+	jj_quiet new
+	cp -R "$fixtures/$name/change/." "$ws/"
+	jj_quiet describe -m change
+	# Outside the workspace, which Gremlins walks. Per-repo jj config would live
+	# in the scaffold's HOME, so an alias of trunk() might not reach the agent.
+	remote="${TMPDIR:-/tmp}/origin.git"
+	git init --quiet --bare "$remote"
+	jj_quiet git remote add origin "$remote"
+	jj_quiet git push --bookmark main
+else
+	git_quiet init -b main
+	git_quiet add -A
+	git_quiet commit -m base
+	git_quiet checkout -b change
+	cp -R "$fixtures/$name/change/." "$ws/"
+	git_quiet add -A
+	git_quiet commit -m change
+fi
 
 # The OS sandbox hides your home directory, where toolchain managers keep Go,
 # and blocks the network. So the scaffold copies the Go toolchain the fixture
@@ -69,5 +91,8 @@ if [ -n "$group" ]; then
 fi
 git_bin="$(xcrun --find git 2> /dev/null || command -v git)"
 cp "$git_bin" "$ws/.cache/bin/git"
+if [ "$vcs" = jj ]; then
+	cp "$(command -v jj)" "$ws/.cache/bin/jj"
+fi
 # A link, so that go finds its standard library from where the link points.
 ln -s "$dst/$toolchain/bin/go" "$ws/.cache/bin/go"
