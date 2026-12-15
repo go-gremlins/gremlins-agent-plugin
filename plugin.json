@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gremlins",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find the changes your tests don't notice, write the tests that catch them, and prove each one with Gremlins.",
   "author": {
     "name": "The Gremlins Authors",
