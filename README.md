@@ -56,6 +56,10 @@ Open **Customize**, choose **Plugins**, then **From GitHub Repository**, and ent
 Ask the agent whether your tests are good enough, or to run Gremlins on your change. In Claude Code you can also run
 `/gremlins:gremlins`. The agent compares your change with the trunk, or with the revision you name.
 
+To test the whole module, or only some packages, say so. The agent tells you how many mutants that is and asks before
+starting, then reports the results by package and asks where to begin. If your change has nothing to test, it asks
+whether to run on the whole module instead.
+
 The agent changes only test files. If a new test fails against your code, it stops and tells you, because that's a
 bug and fixing it is your call. The one exception is a `//nomutant:` directive in your code, which it adds only with a
 reason a reviewer can check, and lists every one it adds.
