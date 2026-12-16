@@ -84,6 +84,16 @@ evals/run.sh /path/to/gremlins --trust-plugin --no-publish --threshold 0.8
 It needs Go and git, and has been run on macOS only. `evals/run.sh` and `evals/scaffold.sh` explain how they get
 both past the eval sandbox.
 
+## Verifying a release
+
+Releases are immutable: once published, a release's tag can't be moved or deleted, and GitHub signs an attestation
+that ties the tag to its commit. Agents install the plugin from that commit, so checking the attestation checks what
+they run:
+
+```sh
+gh release verify v<version> --repo go-gremlins/gremlins-agent-plugin
+```
+
 ## License
 
 [Apache 2.0](LICENSE)
