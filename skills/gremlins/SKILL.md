@@ -177,8 +177,9 @@ change, or the packages the user picked.
 
 ## 5. Write the test
 
-For each mutant, read the code at `file_name:line`, the line before and
-after the mutation (`original`, `mutated`), and the function it's in.
+For each mutant, read the code at `file_name:line`, the code before and
+after the mutation (`original`, `mutated`, with a few lines around it), and
+the function it's in.
 `tests_run` lists the tests that reached the mutant and still passed
 (`--test-selection` fills it): strengthen one of those first, or add a
 test next to them.
