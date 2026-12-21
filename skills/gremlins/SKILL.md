@@ -216,9 +216,9 @@ because `a == b` returns the same value either way. Leave it and say why.
 Only when a mutant can't or shouldn't be killed, and a human could check
 your reason. The directive goes at the end of the line, with a colon, the
 mutant's type and the reason. The type is spelled like its flag in
-`gremlins unleash --help`, not like the report's `type`
-(`CONDITIONALS_BOUNDARY` is `conditionals-boundary`,
-`INVERT_BWASSIGN` is `invert-bwassign`):
+`gremlins unleash --help`: the report's `type` in lowercase, with hyphens
+for underscores (`CONDITIONALS_BOUNDARY` is `conditionals-boundary`,
+`INVERT_BITWISE_ASSIGNMENTS` is `invert-bitwise-assignments`):
 
 ```go
 if a > b { //nomutant:conditionals-boundary a == b returns the same value either way
