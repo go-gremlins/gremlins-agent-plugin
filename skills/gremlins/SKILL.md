@@ -166,6 +166,7 @@ of go's output. Handle each mutant by its `status`:
 | `ERRORED` | Points to resources (memory, disk, too many workers), not tests; `reason` says what happened. Report it; don't write a test for it. |
 | `FLAKY` | A kill that didn't repeat. Report the test as flaky. |
 | `NOT VIABLE`, `SKIPPED` | Leave alone. Mention `reason` if you report them. |
+| `EQUIVALENT` | Leave alone: it compiles to the same code as the original, so no test can kill it. Only `--detect-equivalent` gives this status (Gremlins 0.11.0 and later). |
 | `KILLED` | Nothing to do. |
 
 After a module or package run, don't start fixing yet: give the counts
@@ -198,7 +199,9 @@ gremlins unleash --silent --test-selection --mutant <id> -o <dir>/mutant.json
 ```
 
 Exit code 0 means KILLED. Anything else: read the mutant's `status` in that
-report. Don't argue that it's killed; run it. When KILLED, its
+report. Don't argue that it's killed; run it. Exit code 22 means
+EQUIVALENT (Gremlins 0.11.0 and later, with `--detect-equivalent`): no test
+can kill it, so stop trying, leave it, and say why. When KILLED, its
 `killed_by` names the tests that failed (as `<import path>.<test name>`,
 like `tests_run`); a subtest shows as its top-level test. If yours isn't
 among them, your test didn't do the killing: check that it reaches the
@@ -236,15 +239,16 @@ base, or the paths of the packages you fixed.
 - `test_efficacy`, `mutations_coverage`, `mutants_total`, `mutants_killed`,
   `mutants_lived` and `mutants_not_covered`, plus any of
   `mutants_not_viable`, `mutants_timed_out`, `mutants_run_timed_out`,
-  `mutants_errored`, `mutants_flaky` and `mutants_skipped` that isn't 0,
-  copied from that last report. Don't round, compute or remember them.
+  `mutants_errored`, `mutants_flaky`, `mutants_equivalent` and
+  `mutants_skipped` that isn't 0, copied from that last report. Don't
+  round, compute or remember them.
 - For a module or package run, each package's mutants by status, counted
   from the `files[]` entries of that report: the report has no
   per-package totals.
 - The mutants you killed, each with the test that kills it, from
   `killed_by` in its `--mutant` report, or the test you wrote when
   `killed_by` is absent.
-- The ones you left, each with the reason: probably equivalent, not viable,
-  needs a code change, resources, flaky.
+- The ones you left, each with the reason: `EQUIVALENT`, probably
+  equivalent, not viable, needs a code change, resources, flaky.
 - Any `//nomutant:` directive you added, with its reason.
 - Any bug a new test found.
