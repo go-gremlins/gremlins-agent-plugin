@@ -165,13 +165,27 @@ of go's output. Handle each mutant by its `status`:
 | Status | What to do |
 |---|---|
 | `LIVED` | Needs a test. Step 5. |
-| `NOT COVERED` | No test reaches it. Write one that does (step 5). A mutant outside a function body, such as `var limit = size * 2`, is reached by any test in its package. If `coverage_reason` says only a code change helps, don't make it: report it. |
+| `NOT COVERED` | No test reaches it. Write one that does (step 5). A mutant outside a function body, such as `var limit = size * 2`, is reached by any test in its package. If `coverage_reason` says only a code change helps, don't make it: report it. If `reason` is `not_reached`, see below. |
 | `TIMED OUT`, `RUN TIMED OUT` | Rerun it alone with `--mutant <id>` (step 6) before believing it. |
-| `ERRORED` | Points to resources (memory, disk, too many workers), not tests; `reason` says what happened. Report it; don't write a test for it. |
+| `ERRORED` | Points to resources (memory, disk, too many workers), not tests; `reason` says what happened. Report it; don't write a test for it. If `reason` is `not_reached`, see below. |
 | `FLAKY` | A kill that didn't repeat. Report the test as flaky. |
 | `NOT VIABLE`, `SKIPPED` | Leave alone. Mention `reason` if you report them. |
 | `EQUIVALENT` | Leave alone: it compiles to the same code as the original, so no test can kill it. Only `--detect-equivalent` gives this status (Gremlins 0.11.0 and later). |
 | `KILLED` | Nothing to do. |
+
+With `--schemata` (Gremlins 0.11.0 and later), which the project's
+configuration can turn on, `reason` is `not_reached` when the mutant's tests
+ran but its own code didn't:
+
+- **`NOT COVERED`:** look for a condition that stops the evaluation before
+  the mutant. Go counts coverage per block, so in `if a && b+1 > 0` the `+`
+  counts as covered even when `a` is always false: write a test where `a`
+  is true. If nothing stops it, a test that does reach the code wasn't among
+  those picked, often because it's in another package: add one in the
+  mutant's own package.
+- **`ERRORED`:** a test failed before it got to the mutant, so the failure
+  says nothing about it. Report that test, which the log names, and rerun
+  the mutant alone with `--mutant <id>` (step 6).
 
 After a module or package run, don't start fixing yet: give the counts
 for each package (the directory of each `file_name`) and ask how to go on,
