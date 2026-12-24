@@ -132,6 +132,10 @@ as the run goes.
 When it ends:
 
 - **No report file:** Gremlins failed. Show its error and stop.
+- **`baseline.status` is `failed`** (Gremlins 0.11.0 and later; an older
+  one leaves no report): the tests fail, or don't build, on the code as it
+  is, so no mutant was tested. Show `baseline.reason`, which names what
+  failed, say that has to be fixed first, and stop.
 - Otherwise the report's `verdict` says how the run was judged: `pass`,
   and `exit_code` and `reasons` when it didn't pass.
   - **`pass`, and every mutant is `SKIPPED`** (`mutants_skipped` equals
