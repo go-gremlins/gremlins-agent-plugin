@@ -150,6 +150,11 @@ When it ends:
     statuses say what to do. If the reasons don't say enough, run
     `gremlins unleash --help` and read what the `exit_code` means under
     "Exit codes".
+  - **No `verdict`, but a `shard`** (Gremlins 0.11.0 and later): the run
+    was given `--shard`, so it tested only its share of the mutants and
+    exited 0 whatever its scores. Don't call it a pass. The run's verdict
+    is in the report that `gremlins merge` makes from every shard's
+    report. Go on with this one, and say its counts cover one share.
 
 ## 4. Triage
 
